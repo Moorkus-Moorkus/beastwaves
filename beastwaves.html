@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BeastWaves Calculator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Manrope:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #121017;
+        --bg-alt: #191521;
+        --surface: #1f1a2b;
+        --surface-2: #282137;
+        --border: #3a3250;
+        --text: #ece8f5;
+        --text-muted: #948da8;
+        --thunderite: #8f6bff;
+        --thunderite-glow: #b8a1ff;
+        --soul: #f2b705;
+        --soul-glow: #ffd85c;
+        --kills: #ff6b6b;
+        --left: #5ecbff;
+        --spent: #ffb454;
+        --success: #57d38c;
+        --khaki: #d9c97a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(
+            ellipse 900px 500px at 15% -10%,
+            rgba(143, 107, 255, 0.16),
+            transparent 60%
+          ),
+          radial-gradient(
+            ellipse 700px 500px at 100% 10%,
+            rgba(242, 183, 5, 0.08),
+            transparent 55%
+          ),
+          var(--bg);
+        color: var(--text);
+        font-family: 'Manrope', sans-serif;
+        line-height: 1.5;
+        min-height: 100vh;
+        padding: 48px 20px 80px;
+      }
+
+      .wrap {
+        max-width: 820px;
+        margin: 0 auto;
+      }
+
+      header {
+        text-align: center;
+        margin-bottom: 8px;
+      }
+
+      .eyebrow {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--thunderite-glow);
+        margin-bottom: 14px;
+      }
+
+      h1 {
+        font-family: 'Cinzel', serif;
+        font-weight: 700;
+        font-size: clamp(30px, 5vw, 44px);
+        margin: 0 0 10px;
+        background: linear-gradient(135deg, var(--thunderite-glow), var(--soul-glow) 85%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        letter-spacing: 0.01em;
+      }
+
+      .sub {
+        color: var(--text-muted);
+        font-size: 15px;
+        max-width: 520px;
+        margin: 0 auto;
+      }
+
+      .card {
+        background: linear-gradient(180deg, var(--surface), var(--bg-alt));
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 28px;
+        margin-top: 22px;
+        box-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.7);
+      }
+
+      .card h2 {
+        font-family: 'Cinzel', serif;
+        font-size: 16px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        margin: 0 0 20px;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .card h2::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        background: var(--thunderite);
+        box-shadow: 0 0 10px var(--thunderite-glow);
+        transform: rotate(45deg);
+        display: inline-block;
+      }
+
+      .grid-inputs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      @media (max-width: 560px) {
+        .grid-inputs {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      label {
+        display: block;
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 8px;
+        font-family: 'JetBrains Mono', monospace;
+      }
+
+      input[type='number'] {
+        width: 100%;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 16px;
+        padding: 12px 14px;
+        outline: none;
+        transition:
+          border-color 0.15s,
+          box-shadow 0.15s;
+      }
+      input[type='number']:focus {
+        border-color: var(--thunderite);
+        box-shadow: 0 0 0 3px rgba(143, 107, 255, 0.22);
+      }
+
+      .field-hint {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 6px;
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 14px;
+        cursor: pointer;
+      }
+      .toggle-row span {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text);
+      }
+
+      .switch {
+        position: relative;
+        width: 44px;
+        height: 24px;
+        flex-shrink: 0;
+      }
+      .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .slider {
+        position: absolute;
+        inset: 0;
+        cursor: pointer;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        transition: 0.15s;
+      }
+      .slider::before {
+        content: '';
+        position: absolute;
+        height: 16px;
+        width: 16px;
+        left: 3px;
+        top: 2px;
+        background: var(--text-muted);
+        border-radius: 50%;
+        transition: 0.15s;
+      }
+      input:checked + .slider {
+        background: rgba(143, 107, 255, 0.35);
+        border-color: var(--thunderite);
+      }
+      input:checked + .slider::before {
+        background: var(--thunderite-glow);
+        transform: translateX(20px);
+      }
+
+      .run-btn {
+        margin-top: 24px;
+        width: 100%;
+        padding: 15px 20px;
+        border: none;
+        border-radius: 10px;
+        background: linear-gradient(135deg, var(--thunderite), #6a4de0);
+        color: #fff;
+        font-family: 'Cinzel', serif;
+        font-weight: 700;
+        font-size: 15px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition:
+          transform 0.12s,
+          box-shadow 0.12s;
+        box-shadow: 0 12px 30px -14px rgba(143, 107, 255, 0.75);
+      }
+      .run-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 16px 34px -12px rgba(143, 107, 255, 0.9);
+      }
+      .run-btn:active {
+        transform: translateY(0px) scale(0.99);
+      }
+      .run-btn.charging {
+        animation: charge 0.5s ease;
+      }
+      @keyframes charge {
+        0% {
+          box-shadow: 0 0 0 0 rgba(184, 161, 255, 0.9);
+        }
+        100% {
+          box-shadow: 0 0 0 26px rgba(184, 161, 255, 0);
+        }
+      }
+
+      .error-msg {
+        margin-top: 14px;
+        font-size: 13px;
+        color: var(--kills);
+        font-family: 'JetBrains Mono', monospace;
+        display: none;
+      }
+
+      #results {
+        display: none;
+      }
+
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+      }
+      .stat {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+      }
+      .stat .label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+      }
+      .stat .value {
+        font-family: 'JetBrains Mono', monospace;
+        font-weight: 700;
+        font-size: 22px;
+      }
+      .stat.kills .value {
+        color: var(--kills);
+      }
+      .stat.page .value {
+        color: var(--thunderite-glow);
+      }
+      .stat.left .value {
+        color: var(--left);
+      }
+      .stat.souls .value {
+        color: var(--soul);
+      }
+      .stat.spent .value {
+        color: var(--spent);
+      }
+      .stat.gained .value {
+        color: var(--left);
+      }
+      .stat.cj .value {
+        color: var(--khaki);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 4px;
+      }
+      thead th {
+        text-align: left;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      tbody td {
+        padding: 10px 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 14px;
+      }
+      tbody tr:hover {
+        background: rgba(143, 107, 255, 0.06);
+      }
+      td.item-name {
+        color: var(--text);
+      }
+      td.item-amount {
+        color: var(--soul-glow);
+        text-align: right;
+      }
+      td.item-cost {
+        color: var(--text-muted);
+        text-align: right;
+      }
+
+      details {
+        margin-top: 6px;
+      }
+      summary {
+        cursor: pointer;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 13px;
+        color: var(--thunderite-glow);
+        padding: 10px 0;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::before {
+        content: '⚡ ';
+      }
+
+      .log {
+        background: #0c0a11;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+        max-height: 360px;
+        overflow-y: auto;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12.5px;
+        line-height: 1.7;
+      }
+      .log::-webkit-scrollbar {
+        width: 8px;
+      }
+      .log::-webkit-scrollbar-thumb {
+        background: var(--surface-2);
+        border-radius: 4px;
+      }
+
+      .log-line {
+        white-space: pre-wrap;
+      }
+      .log-rule {
+        color: var(--text-muted);
+        opacity: 0.5;
+      }
+      .log-kill {
+        color: var(--text);
+      }
+      .log-kill .k {
+        color: var(--kills);
+      }
+      .log-kill .l {
+        color: var(--left);
+      }
+      .log-kill .s {
+        color: var(--soul);
+      }
+      .log-kill .p {
+        color: var(--spent);
+      }
+      .log-challenge {
+        color: var(--thunderite-glow);
+        font-weight: 700;
+        margin-top: 6px;
+      }
+      .log-cj {
+        color: var(--khaki);
+      }
+
+      .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 18px;
+        flex-wrap: wrap;
+      }
+      .btn-ghost {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        padding: 9px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          color 0.15s;
+      }
+      .btn-ghost:hover {
+        border-color: var(--thunderite);
+        color: var(--text);
+      }
+
+      footer {
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 12px;
+        margin-top: 40px;
+        font-family: 'JetBrains Mono', monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="eyebrow">Event Reward Planner</div>
+        <h1>BeastWaves Calculator</h1>
+        <p class="sub">
+          Enter your Thunderite and it simulates every kill and challenge reward, right down to the
+          last Ploughwood.
+        </p>
+      </header>
+
+      <div class="card">
+        <h2>Config</h2>
+        <div class="grid-inputs">
+          <div>
+            <label for="thunderite">Thunderite to spend</label>
+            <input type="number" id="thunderite" value="2226" min="0" step="1" />
+            <div class="field-hint">Total Thunderite you're starting with.</div>
+          </div>
+          <div>
+            <label for="startingKills">Starting kills (already free)</label>
+            <input type="number" id="startingKills" value="0" min="0" step="1" />
+            <div class="field-hint">Kills you've already logged before spending Thunderite.</div>
+          </div>
+          <div>
+            <label for="monsterSouls">Monster Souls on hand</label>
+            <input type="number" id="monsterSouls" value="0" min="0" step="1" />
+            <div class="field-hint">From packs or previous kills.</div>
+          </div>
+          <div>
+            <label>Verbose kill log</label>
+            <label class="toggle-row" for="verbose">
+              <span>Log every single kill</span>
+              <div class="switch">
+                <input type="checkbox" id="verbose" checked />
+                <span class="slider"></span>
+              </div>
+            </label>
+          </div>
+        </div>
+        <button class="run-btn" id="runBtn">Run Simulation</button>
+        <div class="error-msg" id="errorMsg"></div>
+      </div>
+
+      <div id="results">
+        <div class="card">
+          <h2>Summary</h2>
+          <div class="stat-grid" id="statGrid"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            Rewards
+            <span
+              style="
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 11px;
+                color: var(--text-muted);
+                text-transform: none;
+                letter-spacing: 0;
+              "
+              >&nbsp;(thunderite cost / item)</span
+            >
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th style="text-align: right">Amount</th>
+                <th style="text-align: right">Cost / item</th>
+              </tr>
+            </thead>
+            <tbody id="rewardsBody"></tbody>
+          </table>
+          <div class="actions">
+            <button class="btn-ghost" id="copyBtn">Copy summary</button>
+          </div>
+        </div>
+
+        <div class="card" id="logCard" style="display: none">
+          <details open>
+            <summary>Full kill log</summary>
+            <div class="log" id="logBody"></div>
+          </details>
+        </div>
+      </div>
+
+      <footer>
+        Also mirrored to the browser console (if verbose is enabled), open DevTools to see it.
+      </footer>
+    </div>
+
+    <script>
+      const thunderitePerKill = 3;
+      const monsterSoulsPerKill = 2;
+
+      const challenges = {
+        1: { thunderite: 3, monsterSoul: 5, rewards: { ploughwood: 2 } },
+        4: { thunderite: 3, monsterSoul: 5, rewards: { ploughwood: 2 } },
+        9: { thunderite: 3, monsterSoul: 10, rewards: { ploughwood: 2 } },
+        16: { thunderite: 6, monsterSoul: 10, rewards: { ploughwood: 3 } },
+        26: { thunderite: 6, monsterSoul: 15, rewards: { ploughwood: 3 } },
+        41: { thunderite: 6, monsterSoul: 15, rewards: { ploughwood: 3 } },
+        61: {
+          thunderite: 9,
+          monsterSoul: 20,
+          rewards: {
+            page: 1,
+            alioth: 1,
+            ploughwood: 24,
+            jadeOrRuneSelectionChest: 1,
+            castOrImmorturgySelectionChest: 20,
+          },
+        },
+        69: { thunderite: 5, monsterSoul: 10, rewards: { ploughwood: 4 } },
+        77: { thunderite: 5, monsterSoul: 10, rewards: { ploughwood: 4 } },
+        84: { thunderite: 6, monsterSoul: 12, rewards: { ploughwood: 5 } },
+        97: { thunderite: 6, monsterSoul: 12, rewards: { ploughwood: 5 } },
+        107: { thunderite: 6, monsterSoul: 12, rewards: { ploughwood: 5 } },
+        122: { thunderite: 9, monsterSoul: 20, rewards: { ploughwood: 8 } },
+        142: {
+          thunderite: 12,
+          monsterSoul: 30,
+          rewards: {
+            page: 1,
+            alioth: 1,
+            ploughwood: 30,
+            jadeOrRuneSelectionChest: 2,
+            castOrJadeSelectionChest: 20,
+          },
+        },
+        152: { thunderite: 9, monsterSoul: 12, rewards: { ploughwood: 5 } },
+        162: { thunderite: 9, monsterSoul: 12, rewards: { ploughwood: 5 } },
+        177: { thunderite: 14, monsterSoul: 18, rewards: { ploughwood: 7 } },
+        192: { thunderite: 14, monsterSoul: 18, rewards: { ploughwood: 7 } },
+        207: { thunderite: 14, monsterSoul: 18, rewards: { ploughwood: 7 } },
+        222: { thunderite: 14, monsterSoul: 19, rewards: { ploughwood: 7 } },
+        245: {
+          thunderite: 28,
+          monsterSoul: 30,
+          rewards: {
+            page: 1,
+            alioth: 1,
+            ploughwood: 31,
+            immorturgyOrRuneSelectionChest: 2,
+            castOrJadeSelectionChest: 20,
+          },
+        },
+        265: { thunderite: 15, monsterSoul: 24, rewards: { ploughwood: 9 } },
+        285: { thunderite: 15, monsterSoul: 24, rewards: { ploughwood: 9 } },
+        310: { thunderite: 19, monsterSoul: 30, rewards: { ploughwood: 11 } },
+        335: { thunderite: 19, monsterSoul: 30, rewards: { ploughwood: 11 } },
+        360: { thunderite: 15, monsterSoul: 30, rewards: { ploughwood: 11 } },
+        390: { thunderite: 18, monsterSoul: 36, rewards: { ploughwood: 14 } },
+        427: {
+          thunderite: 23,
+          monsterSoul: 45,
+          rewards: {
+            page: 1,
+            creationJade: 5,
+            alioth: 2,
+            immorturgyOrRuneSelectionChest: 4,
+            castOrJadeSelectionChest: 40,
+            ploughwood: 17,
+          },
+        },
+        457: { thunderite: 18, monsterSoul: 36, rewards: { ploughwood: 13 } },
+        497: { thunderite: 24, monsterSoul: 48, rewards: { ploughwood: 17 } },
+        537: { thunderite: 24, monsterSoul: 48, rewards: { ploughwood: 17 } },
+        581: { thunderite: 20, monsterSoul: 53, rewards: { ploughwood: 19 } },
+        625: { thunderite: 20, monsterSoul: 53, rewards: { ploughwood: 19 } },
+        669: { thunderite: 20, monsterSoul: 49, rewards: { ploughwood: 19 } },
+        724: {
+          thunderite: 25,
+          monsterSoul: 61,
+          rewards: {
+            page: 1,
+            creationJade: 5,
+            alioth: 3,
+            immorturgyOrRuneSelectionChest: 6,
+            castOrJadeSelectionChest: 55,
+            ploughwood: 24,
+          },
+        },
+        779: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        834: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        889: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        944: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        999: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        1054: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        1119: {
+          thunderite: 30,
+          monsterSoul: 72,
+          rewards: {
+            page: 1,
+            ploughwood: 28,
+            creationDew: 5,
+            alioth: 4,
+            immorturgyOrRuneSelectionChest: 6,
+            castOrJadeSelectionChest: 55,
+          },
+        },
+        1174: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        1229: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        1284: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        1339: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        1394: { thunderite: 25, monsterSoul: 61, rewards: { ploughwood: 24 } },
+        1449: { thunderite: 25, monsterSoul: 55, rewards: { ploughwood: 24 } },
+        1514: {
+          thunderite: 30,
+          monsterSoul: 65,
+          rewards: {
+            page: 1,
+            ploughwood: 28,
+            creationDew: 5,
+            alioth: 4,
+            immorturgyOrRuneSelectionChest: 6,
+            castOrJadeSelectionChest: 55,
+          },
+        },
+      };
+
+      const exchangeCjsBase = { 900: 5, 1900: 15, 2900: 25 };
+
+      // console colors
+      const cRed = 'color: #ff6b6b; background-color:black;';
+      const cBlue = 'color: #5ecbff; background-color:black;';
+      const cGreen = 'color: #57d38c; background-color:black;';
+      const cOrange = 'color: #ffb454; background-color:black;';
+      const cWhite = 'color: white; background-color:black;';
+      const cKhaki = 'color: #d9c97a; background-color:black;';
+      const cReset = '';
+
+      function prettifyRewardName(name) {
+        return name
+          .replace(/Or/g, ' / ')
+          .replace(/([a-z])([A-Z])/g, '$1 $2')
+          .replace(/^./, (c) => c.toUpperCase());
+      }
+
+      function esc(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function runSimulation() {
+        if (typeof console.clear === 'function') console.clear();
+        const errorMsg = document.getElementById('errorMsg');
+        errorMsg.style.display = 'none';
+
+        let thunderite = Number(document.getElementById('thunderite').value) || 0;
+        const startingKills = Math.max(
+          0,
+          Number(document.getElementById('startingKills').value) || 0,
+        );
+        let monsterSouls = Math.max(0, Number(document.getElementById('monsterSouls').value) || 0);
+        const verbose = document.getElementById('verbose').checked;
+
+        if (!thunderite || thunderite < thunderitePerKill) {
+          errorMsg.textContent = `Enter at least ${thunderitePerKill} Thunderite to run a simulation.`;
+          errorMsg.style.display = 'block';
+          return;
+        }
+
+        let spentThunderite = 0;
+        let thunderiteGained = 0;
+        let kills = 0;
+        let rewards = {};
+        const claimedExchanges = {};
+        const logLines = []; // { html, className }
+
+        function kill() {
+          kills++;
+          if (kills > startingKills) {
+            thunderite -= thunderitePerKill;
+            spentThunderite += thunderitePerKill;
+            monsterSouls += monsterSoulsPerKill;
+          }
+          if (verbose) {
+            console.log(
+              `%c Kills:  ${String(kills).padStart(4, ' ')}%c, %c Thunderite left:  ${String(thunderite).padStart(4, ' ')}%c, %c Monster Souls:  ${String(monsterSouls).padStart(4, ' ')}%c, %c Spent thunderite:  ${String(spentThunderite).padStart(4, ' ')} `,
+              cRed,
+              cReset,
+              cBlue,
+              cReset,
+              cGreen,
+              cReset,
+              cOrange,
+            );
+            logLines.push({
+              className: 'log-kill',
+              html: `Kills: <span class="k">${kills}</span> · Thunderite left: <span class="l">${thunderite}</span> · Monster Souls: <span class="s">${monsterSouls}</span> · Spent: <span class="p">${spentThunderite}</span>`,
+            });
+            Object.keys(exchangeCjsBase).forEach((thresholdStr) => {
+              const threshold = Number(thresholdStr);
+              if (monsterSouls >= threshold && !claimedExchanges[threshold]) {
+                console.log(
+                  `%c - You can exchange for ${exchangeCjsBase[threshold]} CJ (cheapest route)`,
+                  cKhaki,
+                );
+                logLines.push({
+                  className: 'log-cj',
+                  html: ` - You can exchange for ${exchangeCjsBase[threshold]} CJ (cheapest route)`,
+                });
+                claimedExchanges[threshold] = true;
+              }
+            });
+          }
+        }
+
+        function rewardThunderiteCost(amount) {
+          return amount ? (spentThunderite / amount).toFixed(1) : '0.0';
+        }
+
+        function collectReward() {
+          Object.entries(challenges[kills].rewards).forEach(([name, amount]) => {
+            rewards[name] = (rewards[name] ?? 0) + amount;
+          });
+          thunderite += challenges[kills].thunderite;
+          thunderiteGained += challenges[kills].thunderite;
+          monsterSouls += challenges[kills].monsterSoul;
+        }
+
+        function cjExchangeTotal() {
+          let cj = 0;
+          if (monsterSouls >= 900) cj += 5;
+          if (monsterSouls >= 1900) cj += 10;
+          if (monsterSouls >= 2900) cj += 10;
+          return cj;
+        }
+
+        function logUpdate(thunderiteReward, monsterSoulReward, challenge) {
+          if (!verbose) return;
+          console.log('%c ' + '#'.repeat(86) + ' ', cWhite);
+          if (challenge) console.log('%c Challenge achieved: ', cWhite);
+          if (
+            challenge &&
+            challenges[kills] &&
+            challenges[kills].rewards &&
+            challenges[kills].rewards.page
+          )
+            console.log(`%c Page unlocked: ${rewards.page} `, cWhite);
+          console.log(`%c Kills: ${kills} `, cRed);
+          console.log(`%c Thunderite Spent: ${spentThunderite} `, cOrange);
+          if (thunderiteReward)
+            console.log(`%c Thunderite Gained from this challenge: ${thunderiteReward} `, cBlue);
+          console.log(`%c Thunderite Left: ${thunderite} `, cBlue);
+          console.log(`%c Total thunderite gained from challenges: ${thunderiteGained} `, cBlue);
+          if (monsterSoulReward)
+            console.log(
+              `%c Monster Souls gained from this challenge: ${monsterSoulReward} `,
+              cGreen,
+            );
+          console.log(`%c Monster Souls Total: ${monsterSouls} `, cGreen);
+          console.log('%c ' + '#'.repeat(86) + ' ', cWhite);
+
+          logLines.push({ className: 'log-rule', html: '─'.repeat(60) });
+          if (challenge) {
+            const challengeRewards = (challenges[kills] && challenges[kills].rewards) || {};
+            let line = `⚡ Challenge cleared at kill ${kills} — +${thunderiteReward || 0} Thunderite, +${monsterSoulReward || 0} Monster Souls`;
+            if (challengeRewards.page) line += ` — page unlocked`;
+            logLines.push({ className: 'log-challenge', html: line });
+
+            const items = Object.entries(challengeRewards).filter(([name]) => name !== 'page');
+            if (items.length) {
+              const itemsHtml = items
+                .map(([name, amount]) => `+${amount} ${esc(prettifyRewardName(name))}`)
+                .join(', ');
+              logLines.push({ className: 'log-cj', html: `Items: ${itemsHtml}` });
+            }
+          }
+        }
+
+        while (thunderite >= thunderitePerKill) {
+          kill();
+          if (challenges[kills]) {
+            collectReward();
+            logUpdate(challenges[kills].thunderite, challenges[kills].monsterSoul, true);
+          }
+        }
+        logUpdate();
+
+        // ---- render summary ----
+        const cjExchange = cjExchangeTotal();
+        const statGrid = document.getElementById('statGrid');
+        statGrid.innerHTML = '';
+        const stats = [
+          ['kills', 'Total Kills', kills],
+          ['page', 'Page Unlocked', rewards.page || 0],
+          ['left', 'Thunderite Left', thunderite],
+          ['spent', 'Thunderite Spent', spentThunderite],
+          ['gained', 'Thunderite Gained', thunderiteGained],
+          ['souls', 'Monster Souls', monsterSouls],
+        ];
+        if (cjExchange) stats.push(['cj', 'CJ Exchange', `${cjExchange}`]);
+        stats.forEach(([cls, label, value]) => {
+          const div = document.createElement('div');
+          div.className = `stat ${cls}`;
+          div.innerHTML = `<div class="label">${label}</div><div class="value">${value}</div>`;
+          statGrid.appendChild(div);
+        });
+
+        // ---- render rewards table ----
+        const rewardsBody = document.getElementById('rewardsBody');
+        rewardsBody.innerHTML = '';
+        Object.entries(rewards).forEach(([name, amount]) => {
+          if (name === 'page') return; // shown as its own Summary stat, not a stackable item with a per-unit cost
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td class="item-name">${esc(prettifyRewardName(name))}</td><td class="item-amount">${amount}</td><td class="item-cost">${rewardThunderiteCost(amount)}</td>`;
+          rewardsBody.appendChild(tr);
+        });
+
+        // ---- render kill log ----
+        const logCard = document.getElementById('logCard');
+        const logBody = document.getElementById('logBody');
+        if (verbose && logLines.length) {
+          logCard.style.display = 'block';
+          logBody.innerHTML = logLines
+            .map((l) => `<div class="log-line ${l.className}">${l.html}</div>`)
+            .join('');
+        } else {
+          logCard.style.display = 'none';
+        }
+
+        document.getElementById('results').style.display = 'block';
+
+        // stash for copy button
+        window.__beastwavesSummary = buildSummaryText(
+          kills,
+          thunderite,
+          spentThunderite,
+          thunderiteGained,
+          monsterSouls,
+          cjExchange,
+          rewards,
+          rewardThunderiteCost,
+        );
+      }
+
+      function buildSummaryText(
+        kills,
+        thunderite,
+        spentThunderite,
+        thunderiteGained,
+        monsterSouls,
+        cjExchange,
+        rewards,
+        costFn,
+      ) {
+        const lines = [];
+        lines.push('BeastWaves — Simulation Summary');
+        lines.push(`Kills: ${kills}`);
+        lines.push(`Page Unlocked: ${rewards.page || 0}`);
+        lines.push(`Thunderite Left: ${thunderite}`);
+        lines.push(`Thunderite Spent: ${spentThunderite}`);
+        lines.push(`Thunderite Gained from challenges: ${thunderiteGained}`);
+        lines.push(`Monster Souls: ${monsterSouls}`);
+        if (cjExchange) lines.push(`CJ Exchange: ${cjExchange}`);
+        lines.push('');
+        lines.push('Challenge Rewards (amount / thunderite cost per item):');
+        Object.entries(rewards).forEach(([name, amount]) => {
+          if (name === 'page') return;
+          lines.push(`  - ${prettifyRewardName(name)}: ${amount} (${costFn(amount)})`);
+        });
+        return lines.join('\n');
+      }
+
+      document.getElementById('runBtn').addEventListener('click', () => {
+        const btn = document.getElementById('runBtn');
+        btn.classList.remove('charging');
+        void btn.offsetWidth;
+        btn.classList.add('charging');
+        runSimulation();
+      });
+
+      document.getElementById('copyBtn').addEventListener('click', () => {
+        if (document.getElementById('results').style.display === 'none') return;
+        const text = window.__beastwavesSummary || '';
+        navigator.clipboard.writeText(text).then(() => {
+          const btn = document.getElementById('copyBtn');
+          const original = btn.textContent;
+          btn.textContent = 'Copied!';
+          setTimeout(() => {
+            btn.textContent = original;
+          }, 1500);
+        });
+      });
+
+      // run once on load with the default values
+      runSimulation();
+    </script>
+  </body>
+</html>
