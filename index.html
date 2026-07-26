@@ -309,7 +309,7 @@
       .stat.page .value {
         color: var(--thunderite-glow);
       }
-      .stat.left .value {
+      .stat.start .value {
         color: var(--left);
       }
       .stat.souls .value {
@@ -453,6 +453,39 @@
         color: var(--text);
       }
 
+      .chart-wrap {
+        background: #0c0a11;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px 12px 8px;
+      }
+      .chart-note {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: var(--text-muted);
+        margin: 10px 2px 0;
+      }
+      .chart-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        margin-top: 16px;
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .legend-swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        flex-shrink: 0;
+      }
+
       footer {
         text-align: center;
         color: var(--text-muted);
@@ -494,6 +527,7 @@
               id="startingKills"
               value="0"
               min="0"
+              max="5000"
               step="1"
             />
             <div class="field-hint">Kills you've already logged.</div>
@@ -559,6 +593,25 @@
             <div class="log" id="logBody"></div>
           </details>
         </div>
+
+        <div class="card" id="chartCard" style="display: none">
+          <h2>Reward Efficiency</h2>
+          <div class="chart-wrap" id="chartContainer"></div>
+          <div class="chart-legend" id="chartLegend"></div>
+          <div class="chart-note">
+            X-axis is starting thunderite spent - thunderite from your own pool
+            only, excluding thunderite gained back from challenges - so you can
+            see how much you'd need to bring to reach each point. (The Rewards
+            table above uses total thunderite spent instead, so its cost/item
+            figures won't exactly match this chart.) Y-axis uses a log scale
+            since costs span very different ranges across items. Labels along
+            the bottom mark page unlocks (violet) and Monster Soul exchange
+            thresholds (gold), each with the starting thunderite spent at that
+            point, since those are where most rewards land. Creation Jade
+            combines page-unlock rewards and exchange purchases into one red
+            line. Hover any dot for its exact cost.
+          </div>
+        </div>
       </div>
 
       <footer>
@@ -570,6 +623,12 @@
     <script>
       const thunderitePerKill = 3;
       const monsterSoulsPerKill = 2;
+      // Safety caps: without these, a very large "Thunderite to spend" value
+      // (e.g. a typo like 50000000) makes the loop run for tens of millions
+      // of iterations and, with verbose logging on, builds a log-line string
+      // per kill - which can exhaust browser memory and crash the tab.
+      const MAX_SIMULATED_KILLS = 500000;
+      const MAX_VERBOSE_LOG_LINES = 3000;
 
       const challenges = {
         1: { thunderite: 3, monsterSoul: 5, rewards: { ploughwood: 2 } },
@@ -698,6 +757,10 @@
       };
 
       const exchangeCjsBase = { 900: 5, 1900: 15, 2900: 25 };
+      // exchangeCjsBase holds cumulative totals for the "you can exchange
+      // for X CJ" display text. The actual CJ gained *at* each threshold
+      // (used for running totals) is the incremental amount instead.
+      const exchangeCjDeltas = { 900: 5, 1900: 10, 2900: 10 };
 
       // console colors
       const cRed = "color: #ff6b6b; background-color:black;";
@@ -713,6 +776,99 @@
           .replace(/Or/g, " / ")
           .replace(/([a-z])([A-Z])/g, "$1 $2")
           .replace(/^./, (c) => c.toUpperCase());
+      }
+
+      const ITEM_COLORS = {
+        ploughwood: "#57d38c",
+        alioth: "#ff6fae",
+        jadeOrRuneSelectionChest: "#4cc9f0",
+        castOrImmorturgySelectionChest: "#ffb454",
+        castOrJadeSelectionChest: "#b388ff",
+        immorturgyOrRuneSelectionChest: "#ff8a5c",
+        creationDew: "#2ec4b6",
+        cj: "#e0483c",
+      };
+
+      function buildLineChart(series, milestones) {
+        const width = 720;
+        const height = 420;
+        const margin = { top: 16, right: 20, bottom: 80, left: 56 };
+        const innerW = width - margin.left - margin.right;
+        const innerH = height - margin.top - margin.bottom;
+
+        const active = series.filter((s) => s.points.length);
+        if (!active.length) return "";
+
+        const allX = active.flatMap((s) => s.points.map((p) => p.x));
+        const allY = active
+          .flatMap((s) => s.points.map((p) => p.y))
+          .filter((y) => y > 0);
+        if (!allY.length) return "";
+        const xMax = Math.max(1, ...allX);
+        const yMaxRaw = Math.max(1, ...allY);
+        const yMinRaw = Math.min(...allY);
+
+        const logMin = Math.floor(Math.log10(yMinRaw));
+        const logMax = Math.ceil(Math.log10(yMaxRaw));
+        const logSpan = logMax - logMin || 1;
+
+        function xScale(x) {
+          return margin.left + (x / xMax) * innerW;
+        }
+        function yScale(y) {
+          const t = (Math.log10(Math.max(y, yMinRaw)) - logMin) / logSpan;
+          return margin.top + innerH - t * innerH;
+        }
+
+        let gridAndLabels = "";
+        for (let p = logMin; p <= logMax; p++) {
+          const val = Math.pow(10, p);
+          const yPos = yScale(val);
+          const label = val >= 1000 ? val / 1000 + "k" : val;
+          gridAndLabels += `<line x1="${margin.left}" y1="${yPos.toFixed(1)}" x2="${width - margin.right}" y2="${yPos.toFixed(1)}" stroke="var(--border)" stroke-width="1" stroke-dasharray="3,4" opacity="0.5" />`;
+          gridAndLabels += `<text x="${margin.left - 8}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-muted)" font-family="JetBrains Mono, monospace">${label}</text>`;
+        }
+
+        (milestones || []).forEach((m) => {
+          const xPos = xScale(m.x);
+          const label = `${m.label} \u00b7 ${Math.round(m.x)}`;
+          const anchorY = height - margin.bottom + 8;
+          gridAndLabels += `<line x1="${xPos.toFixed(1)}" y1="${margin.top}" x2="${xPos.toFixed(1)}" y2="${margin.top + innerH}" stroke="${m.color}" stroke-width="1" stroke-dasharray="3,4" opacity="0.55" />`;
+          gridAndLabels += `<text x="${xPos.toFixed(1)}" y="${anchorY.toFixed(1)}" text-anchor="end" font-size="9.5" fill="${m.color}" font-family="JetBrains Mono, monospace" transform="rotate(-40 ${xPos.toFixed(1)} ${anchorY.toFixed(1)})">${esc(label)}</text>`;
+        });
+
+        let paths = "";
+        const hitGroups = new Map(); // "cx,cy" -> { cx, cy, lines: [] }
+        active.forEach((s) => {
+          const d = s.points
+            .map(
+              (p, i) =>
+                `${i === 0 ? "M" : "L"} ${xScale(p.x).toFixed(1)} ${yScale(p.y).toFixed(1)}`,
+            )
+            .join(" ");
+          paths += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity="0.95" />`;
+          s.points.forEach((p) => {
+            const cx = xScale(p.x).toFixed(1);
+            const cy = yScale(p.y).toFixed(1);
+            const tooltip = `${s.label}: ${p.amount} @ ${p.y.toFixed(1)} thunderite/item (${Math.round(p.x)} starting spent)`;
+            paths += `<circle cx="${cx}" cy="${cy}" r="3" fill="${s.color}" stroke="#0c0a11" stroke-width="1.2" />`;
+            const key = `${Math.round(cx)},${Math.round(cy)}`;
+            if (!hitGroups.has(key)) hitGroups.set(key, { cx, cy, lines: [] });
+            hitGroups.get(key).lines.push(tooltip);
+          });
+        });
+        hitGroups.forEach((g) => {
+          paths += `<circle cx="${g.cx}" cy="${g.cy}" r="9" fill="transparent" style="cursor:pointer"><title>${esc(g.lines.join("\n"))}</title></circle>`;
+        });
+
+        return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="overflow:visible;">
+          ${gridAndLabels}
+          <line x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${margin.top + innerH}" stroke="var(--border)" stroke-width="1" />
+          <line x1="${margin.left}" y1="${margin.top + innerH}" x2="${width - margin.right}" y2="${margin.top + innerH}" stroke="var(--border)" stroke-width="1" />
+          ${paths}
+          <text x="${margin.left + innerW / 2}" y="${height - 4}" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="JetBrains Mono, monospace" letter-spacing="0.05em">STARTING THUNDERITE SPENT</text>
+          <text x="12" y="${margin.top + innerH / 2}" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="JetBrains Mono, monospace" letter-spacing="0.05em" transform="rotate(-90 12 ${margin.top + innerH / 2})">COST / ITEM (log)</text>
+        </svg>`;
       }
 
       function esc(str) {
@@ -731,7 +887,10 @@
           Number(document.getElementById("thunderite").value) || 0;
         const startingKills = Math.max(
           0,
-          Number(document.getElementById("startingKills").value) || 0,
+          Math.min(
+            5000,
+            Number(document.getElementById("startingKills").value) || 0,
+          ),
         );
         let monsterSouls = Math.max(
           0,
@@ -749,8 +908,24 @@
         let thunderiteGained = 0;
         let kills = 0;
         let rewards = {};
+        let cjCombinedAmount = 0;
+        const rewardHistory = {}; // itemKey -> [{x: starting thunderite spent, y: cost per item}]
+        const chartMilestones = []; // [{x, label, color}]
         const claimedExchanges = {};
         const logLines = []; // { html, className }
+
+        function currentStartingSpent() {
+          return spentThunderite - thunderiteGained;
+        }
+
+        function recordPoint(key, amount, xOverride) {
+          if (!amount) return;
+          const x =
+            xOverride === undefined ? currentStartingSpent() : xOverride;
+          const y = x / amount;
+          if (!rewardHistory[key]) rewardHistory[key] = [];
+          rewardHistory[key].push({ x, y, amount });
+        }
 
         function kill() {
           kills++;
@@ -759,7 +934,7 @@
             spentThunderite += thunderitePerKill;
             monsterSouls += monsterSoulsPerKill;
           }
-          if (verbose) {
+          if (verbose && logLines.length < MAX_VERBOSE_LOG_LINES) {
             console.log(
               `%c Kills:  ${String(kills).padStart(4, " ")}%c, %c Thunderite left:  ${String(thunderite).padStart(4, " ")}%c, %c Monster Souls:  ${String(monsterSouls).padStart(4, " ")}%c, %c Spent thunderite:  ${String(spentThunderite).padStart(4, " ")} `,
               cRed,
@@ -772,11 +947,13 @@
             );
             logLines.push({
               className: "log-kill",
-              html: `Kills: <span class="k">${kills}</span> · Thunderite left: <span class="l">${thunderite}</span> · Monster Souls: <span class="s">${monsterSouls}</span> · Spent: <span class="p">${spentThunderite - thunderiteGained}(+${thunderiteGained} gained)</span>`,
+              html: `Kills: <span class="k">${kills}</span> · Thunderite left: <span class="l">${thunderite}</span> · Monster Souls: <span class="s">${monsterSouls}</span> · Spent: <span class="p">${Math.max(0, spentThunderite - thunderiteGained)}(+${thunderiteGained} gained)</span>`,
             });
-            Object.keys(exchangeCjsBase).forEach((thresholdStr) => {
-              const threshold = Number(thresholdStr);
-              if (monsterSouls >= threshold && !claimedExchanges[threshold]) {
+          }
+          Object.keys(exchangeCjsBase).forEach((thresholdStr) => {
+            const threshold = Number(thresholdStr);
+            if (monsterSouls >= threshold && !claimedExchanges[threshold]) {
+              if (verbose && logLines.length < MAX_VERBOSE_LOG_LINES) {
                 console.log(
                   `%c - You can exchange for ${exchangeCjsBase[threshold]} CJ (cheapest route)`,
                   cKhaki,
@@ -785,10 +962,17 @@
                   className: "log-cj",
                   html: ` - You can exchange for ${exchangeCjsBase[threshold]} CJ (cheapest route)`,
                 });
-                claimedExchanges[threshold] = true;
               }
-            });
-          }
+              claimedExchanges[threshold] = true;
+              cjCombinedAmount += exchangeCjDeltas[threshold];
+              recordPoint("cj", cjCombinedAmount);
+              chartMilestones.push({
+                x: currentStartingSpent(),
+                label: `CJ +${exchangeCjDeltas[threshold]}`,
+                color: "var(--khaki)",
+              });
+            }
+          });
         }
 
         function rewardThunderiteCost(amount) {
@@ -796,6 +980,8 @@
         }
 
         function collectReward() {
+          const xAtThisChallenge = currentStartingSpent();
+
           Object.entries(challenges[kills].rewards).forEach(
             ([name, amount]) => {
               rewards[name] = (rewards[name] ?? 0) + amount;
@@ -804,18 +990,38 @@
           thunderite += challenges[kills].thunderite;
           thunderiteGained += challenges[kills].thunderite;
           monsterSouls += challenges[kills].monsterSoul;
+
+          Object.entries(challenges[kills].rewards).forEach(
+            ([name, amount]) => {
+              if (name === "page") return;
+              recordPoint(name, rewards[name], xAtThisChallenge);
+              if (name === "creationJade") {
+                cjCombinedAmount += amount;
+                recordPoint("cj", cjCombinedAmount, xAtThisChallenge);
+              }
+            },
+          );
+
+          if (challenges[kills].rewards.page) {
+            chartMilestones.push({
+              x: xAtThisChallenge,
+              label: `Pg ${rewards.page}`,
+              color: "var(--thunderite-glow)",
+            });
+          }
         }
 
         function cjExchangeTotal() {
-          let cj = 0;
-          if (monsterSouls >= 900) cj += 5;
-          if (monsterSouls >= 1900) cj += 10;
-          if (monsterSouls >= 2900) cj += 10;
-          return cj;
+          return Object.entries(exchangeCjDeltas).reduce(
+            (sum, [threshold, delta]) =>
+              monsterSouls >= Number(threshold) ? sum + delta : sum,
+            0,
+          );
         }
 
         function logUpdate(thunderiteReward, monsterSoulReward, challenge) {
           if (!verbose) return;
+          if (logLines.length >= MAX_VERBOSE_LOG_LINES) return;
           console.log("%c " + "#".repeat(86) + " ", cWhite);
           if (challenge) console.log("%c Challenge achieved: ", cWhite);
           if (
@@ -871,7 +1077,12 @@
           }
         }
 
+        let hitSafetyCap = false;
         while (thunderite >= thunderitePerKill) {
+          if (kills >= MAX_SIMULATED_KILLS) {
+            hitSafetyCap = true;
+            break;
+          }
           kill();
           if (challenges[kills]) {
             collectReward();
@@ -884,6 +1095,17 @@
         }
         logUpdate();
 
+        if (hitSafetyCap) {
+          errorMsg.textContent = `Stopped after ${MAX_SIMULATED_KILLS.toLocaleString()} kills (safety limit) so the page doesn't freeze. Results below are partial - try a smaller Thunderite value for a complete run.`;
+          errorMsg.style.display = "block";
+        }
+
+        Object.keys(rewards).forEach((name) => {
+          if (name === "page") return;
+          recordPoint(name, rewards[name]);
+        });
+        recordPoint("cj", cjCombinedAmount);
+
         // ---- render summary ----
         const cjExchange = cjExchangeTotal();
         const statGrid = document.getElementById("statGrid");
@@ -895,7 +1117,7 @@
           ["spent", "Thunderite Spent", spentThunderite],
           ["gained", "Thunderite Gained", thunderiteGained],
           ["souls", "Monster Souls", monsterSouls],
-          ["cj", "CJ rewards", rewards.creationJade || 0],
+          ["cj", "CJ Rewards", rewards.creationJade || 0],
         ];
         if (cjExchange) stats.push(["cj", "CJ Exchange", `${cjExchange}`]);
         stats.forEach(([cls, label, value]) => {
@@ -923,8 +1145,43 @@
           logBody.innerHTML = logLines
             .map((l) => `<div class="log-line ${l.className}">${l.html}</div>`)
             .join("");
+          if (logLines.length >= MAX_VERBOSE_LOG_LINES) {
+            logBody.innerHTML += `<div class="log-line log-rule">Log truncated at ${MAX_VERBOSE_LOG_LINES.toLocaleString()} lines for performance. Summary and chart above still reflect the full run.</div>`;
+          }
         } else {
           logCard.style.display = "none";
+        }
+
+        // ---- render reward efficiency chart ----
+        const chartCard = document.getElementById("chartCard");
+        const chartContainer = document.getElementById("chartContainer");
+        const chartLegend = document.getElementById("chartLegend");
+        const chartSeries = Object.keys(ITEM_COLORS)
+          .filter((key) => rewardHistory[key] && rewardHistory[key].length)
+          .map((key) => ({
+            key,
+            label:
+              key === "cj"
+                ? "Creation Jade (combined)"
+                : prettifyRewardName(key),
+            color: ITEM_COLORS[key],
+            points: rewardHistory[key],
+          }));
+
+        if (chartSeries.length) {
+          chartContainer.innerHTML = buildLineChart(
+            chartSeries,
+            chartMilestones.slice().sort((a, b) => a.x - b.x),
+          );
+          chartLegend.innerHTML = chartSeries
+            .map(
+              (s) =>
+                `<div class="legend-item"><span class="legend-swatch" style="background:${s.color}"></span>${esc(s.label)}</div>`,
+            )
+            .join("");
+          chartCard.style.display = "block";
+        } else {
+          chartCard.style.display = "none";
         }
 
         document.getElementById("results").style.display = "block";
@@ -955,7 +1212,7 @@
         const lines = [];
         const cjTotal = (cjExchange || 0) + (rewards.creationJade || 0);
         const cjTotalPerItemCost = cjTotal
-          ? (startingThunderite / cjTotal).toFixed(2)
+          ? (spentThunderite / cjTotal).toFixed(2)
           : 0;
         lines.push(`Kills: ${kills}`);
         lines.push(`Page Unlocked: ${rewards.page || 0}`);
