@@ -772,7 +772,7 @@
             );
             logLines.push({
               className: "log-kill",
-              html: `Kills: <span class="k">${kills}</span> · Thunderite left: <span class="l">${thunderite}</span> · Monster Souls: <span class="s">${monsterSouls}</span> · Spent: <span class="p">${spentThunderite}</span>`,
+              html: `Kills: <span class="k">${kills}</span> · Thunderite left: <span class="l">${thunderite}</span> · Monster Souls: <span class="s">${monsterSouls}</span> · Spent: <span class="p">${spentThunderite - thunderiteGained}(+${thunderiteGained} gained)</span>`,
             });
             Object.keys(exchangeCjsBase).forEach((thresholdStr) => {
               const threshold = Number(thresholdStr);
