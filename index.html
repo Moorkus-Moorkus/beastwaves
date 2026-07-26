@@ -595,14 +595,14 @@
         </div>
 
         <div class="card" id="chartCard" style="display: none">
-          <h2>Reward Efficiency</h2>
+          <h2>Single-Run Reward Efficiency</h2>
           <div class="chart-wrap" id="chartContainer"></div>
           <div class="chart-legend" id="chartLegend"></div>
           <div class="chart-note">
-            X-axis is starting thunderite spent - thunderite from your own pool
-            only, excluding thunderite gained back from challenges - so you can
+            X-axis is starting thunderite spent, thunderite from your own pool
+            only, excluding thunderite gained back from challenges, so you can
             see how much you'd need to bring to reach each point. (The Rewards
-            table above uses total thunderite spent instead, so its cost/item
+            table below uses total thunderite spent instead, so its cost/item
             figures won't exactly match this chart.) Y-axis uses a log scale
             since costs span very different ranges across items. Labels along
             the bottom mark page unlocks (violet) and Monster Soul exchange
@@ -611,6 +611,40 @@
             combines page-unlock rewards and exchange purchases into one red
             line. Hover any dot for its exact cost.
           </div>
+        </div>
+
+        <div class="card" id="repeatCard" style="display: none">
+          <h2>Repeat-Run Comparison</h2>
+          <div class="chart-wrap" id="repeatContainer"></div>
+          <div class="chart-legend" id="repeatLegend"></div>
+          <div class="chart-note">
+            Assumes the event resets and you spend your entire Thunderite budget
+            doing the same short run over and over, always stopping at a fixed
+            page, instead of one long run. Each bar group is "reach Page N, then
+            reset" repeated as many whole times as your budget allows, e.g. "Pg
+            1 x15" means 15 separate runs each stopping right after Page 1.
+            Totals are the sum across all repeats of that strategy. Hover any
+            bar for the per-run amount, repeat count, and exact total.
+          </div>
+          <details style="margin-top: 16px">
+            <summary>Raw data table</summary>
+            <div style="overflow-x: auto; margin-top: 10px">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Target</th>
+                    <th style="text-align: right">Repeats</th>
+                    <th style="text-align: right">Cost / Run</th>
+                    <th style="text-align: right">Leftover</th>
+                    <th>Item</th>
+                    <th style="text-align: right">Per Run</th>
+                    <th style="text-align: right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="repeatTableBody"></tbody>
+              </table>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -871,6 +905,68 @@
         </svg>`;
       }
 
+      function buildBarChart(groups) {
+        const width = 720;
+        const height = 400;
+        const margin = { top: 20, right: 20, bottom: 56, left: 56 };
+        const innerW = width - margin.left - margin.right;
+        const innerH = height - margin.top - margin.bottom;
+
+        const allValues = groups
+          .flatMap((g) => g.bars.map((b) => b.value))
+          .filter((v) => v > 0);
+        if (!allValues.length) return "";
+        const yMaxRaw = Math.max(...allValues);
+        const yMinRaw = Math.min(...allValues);
+        const logMin = Math.floor(Math.log10(yMinRaw));
+        const logMax = Math.ceil(Math.log10(yMaxRaw));
+        const logSpan = logMax - logMin || 1;
+
+        function barTopY(v) {
+          if (v <= 0) return margin.top + innerH;
+          const t = (Math.log10(v) - logMin) / logSpan;
+          return margin.top + innerH - t * innerH;
+        }
+
+        let gridAndLabels = "";
+        for (let p = logMin; p <= logMax; p++) {
+          const val = Math.pow(10, p);
+          const yPos = barTopY(val);
+          const label = val >= 1000 ? val / 1000 + "k" : val;
+          gridAndLabels += `<line x1="${margin.left}" y1="${yPos.toFixed(1)}" x2="${width - margin.right}" y2="${yPos.toFixed(1)}" stroke="var(--border)" stroke-width="1" stroke-dasharray="3,4" opacity="0.5" />`;
+          gridAndLabels += `<text x="${margin.left - 8}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-muted)" font-family="JetBrains Mono, monospace">${label}</text>`;
+        }
+
+        const groupWidth = innerW / groups.length;
+        let bars = "";
+        groups.forEach((g, gi) => {
+          const groupX = margin.left + gi * groupWidth;
+          const barCount = Math.max(1, g.bars.length);
+          const barGap = 3;
+          const barWidth = Math.max(
+            1.5,
+            (groupWidth - barGap * 2) / barCount - 1,
+          );
+          g.bars.forEach((b, bi) => {
+            const barX = groupX + barGap + bi * (barWidth + 1);
+            const barTop = barTopY(b.value);
+            const barHeight = margin.top + innerH - barTop;
+            bars += `<rect x="${barX.toFixed(1)}" y="${barTop.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" fill="${b.color}" opacity="0.9"><title>${esc(b.tooltip)}</title></rect>`;
+          });
+          const labelX = groupX + groupWidth / 2;
+          gridAndLabels += `<text x="${labelX.toFixed(1)}" y="${(height - margin.bottom + 18).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="var(--thunderite-glow)" font-family="JetBrains Mono, monospace">${esc(g.label)}</text>`;
+        });
+
+        return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="overflow:visible;">
+          ${gridAndLabels}
+          <line x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${margin.top + innerH}" stroke="var(--border)" stroke-width="1" />
+          <line x1="${margin.left}" y1="${margin.top + innerH}" x2="${width - margin.right}" y2="${margin.top + innerH}" stroke="var(--border)" stroke-width="1" />
+          ${bars}
+          <text x="${margin.left + innerW / 2}" y="${height - 4}" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="JetBrains Mono, monospace" letter-spacing="0.05em">REPEAT-RUN TARGET (x = times repeatable)</text>
+          <text x="12" y="${margin.top + innerH / 2}" text-anchor="middle" font-size="11" fill="var(--text-muted)" font-family="JetBrains Mono, monospace" letter-spacing="0.05em" transform="rotate(-90 12 ${margin.top + innerH / 2})">TOTAL ITEMS (log)</text>
+        </svg>`;
+      }
+
       function esc(str) {
         return String(str)
           .replace(/&/g, "&amp;")
@@ -883,8 +979,10 @@
         const errorMsg = document.getElementById("errorMsg");
         errorMsg.style.display = "none";
 
-        let thunderite =
-          Number(document.getElementById("thunderite").value) || 0;
+        let thunderite = Math.round(
+          Number(document.getElementById("thunderite").value) || 0,
+        );
+        const originalBudget = thunderite;
         const startingKills = Math.max(
           0,
           Math.min(
@@ -911,6 +1009,7 @@
         let cjCombinedAmount = 0;
         const rewardHistory = {}; // itemKey -> [{x: starting thunderite spent, y: cost per item}]
         const chartMilestones = []; // [{x, label, color}]
+        const pageBaskets = []; // [{page, cost, basket: {item: cumulativeAmount}}]
         const claimedExchanges = {};
         const logLines = []; // { html, className }
 
@@ -1007,6 +1106,13 @@
               x: xAtThisChallenge,
               label: `Pg ${rewards.page}`,
               color: "var(--thunderite-glow)",
+            });
+            const basket = { ...rewards, cj: cjCombinedAmount };
+            delete basket.page;
+            pageBaskets.push({
+              page: rewards.page,
+              cost: xAtThisChallenge,
+              basket,
             });
           }
         }
@@ -1182,6 +1288,86 @@
           chartCard.style.display = "block";
         } else {
           chartCard.style.display = "none";
+        }
+
+        // ---- render repeat-run comparison ----
+        const repeatCard = document.getElementById("repeatCard");
+        const repeatContainer = document.getElementById("repeatContainer");
+        const repeatLegend = document.getElementById("repeatLegend");
+        const repeatGroups = pageBaskets
+          .map((pb) => {
+            const repeats = Math.floor(originalBudget / pb.cost);
+            const leftover =
+              Math.round((originalBudget - repeats * pb.cost) * 100) / 100;
+            const items = Object.keys(ITEM_COLORS)
+              .filter((key) => pb.basket[key])
+              .map((key) => {
+                const perRun = pb.basket[key];
+                const total = perRun * repeats;
+                const label =
+                  key === "cj"
+                    ? "Creation Jade (combined)"
+                    : prettifyRewardName(key);
+                return { key, label, perRun, total };
+              })
+              .filter((it) => it.total > 0);
+            const bars = items.map((it) => ({
+              key: it.key,
+              color: ITEM_COLORS[it.key],
+              value: it.total,
+              tooltip: `${it.label}: ${it.total} total (${it.perRun}/run \u00d7 ${repeats} runs)`,
+            }));
+            return {
+              page: pb.page,
+              label: `Pg ${pb.page} \u00d7${repeats}`,
+              cost: pb.cost,
+              repeats,
+              leftover,
+              items,
+              bars,
+            };
+          })
+          .filter((g) => g.repeats > 0 && g.bars.length);
+
+        if (repeatGroups.length) {
+          repeatContainer.innerHTML = buildBarChart(repeatGroups);
+          const legendKeys = new Set();
+          repeatGroups.forEach((g) =>
+            g.bars.forEach((b) => legendKeys.add(b.key)),
+          );
+          repeatLegend.innerHTML = [...legendKeys]
+            .map((key) => {
+              const label =
+                key === "cj"
+                  ? "Creation Jade (combined)"
+                  : prettifyRewardName(key);
+              return `<div class="legend-item"><span class="legend-swatch" style="background:${ITEM_COLORS[key]}"></span>${esc(label)}</div>`;
+            })
+            .join("");
+          const repeatTableBody = document.getElementById("repeatTableBody");
+          repeatTableBody.innerHTML = repeatGroups
+            .map((g) =>
+              g.items
+                .map(
+                  (
+                    it,
+                    i,
+                  ) => `<tr${i === 0 ? ' style="border-top: 1px solid var(--border)"' : ""}>
+                    <td class="item-name">${i === 0 ? `Pg ${g.page}` : ""}</td>
+                    <td class="item-amount">${i === 0 ? g.repeats : ""}</td>
+                    <td class="item-amount">${i === 0 ? g.cost : ""}</td>
+                    <td class="item-amount">${i === 0 ? g.leftover : ""}</td>
+                    <td class="item-name">${esc(it.label)}</td>
+                    <td class="item-amount">${it.perRun}</td>
+                    <td class="item-amount">${it.total}</td>
+                  </tr>`,
+                )
+                .join(""),
+            )
+            .join("");
+          repeatCard.style.display = "block";
+        } else {
+          repeatCard.style.display = "none";
         }
 
         document.getElementById("results").style.display = "block";
