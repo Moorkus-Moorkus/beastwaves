@@ -891,10 +891,11 @@
         const stats = [
           ["kills", "Total Kills", kills],
           ["page", "Page Unlocked", rewards.page || 0],
-          ["left", "Thunderite Left", thunderite],
+          ["start", "Starting Thunderite", spentThunderite - thunderiteGained],
           ["spent", "Thunderite Spent", spentThunderite],
           ["gained", "Thunderite Gained", thunderiteGained],
           ["souls", "Monster Souls", monsterSouls],
+          ["cj", "CJ rewards", rewards.creationJade || 0],
         ];
         if (cjExchange) stats.push(["cj", "CJ Exchange", `${cjExchange}`]);
         stats.forEach(([cls, label, value]) => {
@@ -931,7 +932,7 @@
         // stash for copy button
         window.__beastwavesSummary = buildSummaryText(
           kills,
-          thunderite,
+          spentThunderite - thunderiteGained,
           spentThunderite,
           thunderiteGained,
           monsterSouls,
@@ -943,7 +944,7 @@
 
       function buildSummaryText(
         kills,
-        thunderite,
+        startingThunderite,
         spentThunderite,
         thunderiteGained,
         monsterSouls,
@@ -952,20 +953,29 @@
         costFn,
       ) {
         const lines = [];
-        lines.push("BeastWaves — Simulation Summary");
+        const cjTotal = (cjExchange || 0) + (rewards.creationJade || 0);
+        const cjTotalPerItemCost = cjTotal
+          ? (startingThunderite / cjTotal).toFixed(2)
+          : 0;
         lines.push(`Kills: ${kills}`);
         lines.push(`Page Unlocked: ${rewards.page || 0}`);
-        lines.push(`Thunderite Left: ${thunderite}`);
-        lines.push(`Thunderite Spent: ${spentThunderite}`);
+        lines.push(`Starting Thunderite: ${startingThunderite}`);
         lines.push(`Thunderite Gained from challenges: ${thunderiteGained}`);
+        lines.push(`Thunderite Spent: ${spentThunderite}`);
         lines.push(`Monster Souls: ${monsterSouls}`);
         if (cjExchange) lines.push(`CJ Exchange: ${cjExchange}`);
+        if (rewards.creationJade)
+          lines.push(`CJ Rewards: ${rewards.creationJade}`);
+        if (cjTotal)
+          lines.push(
+            `Total CJ: ${cjTotal}, ${cjTotalPerItemCost} thunderite / item`,
+          );
         lines.push("");
         lines.push("Challenge Rewards (amount / thunderite cost per item):");
         Object.entries(rewards).forEach(([name, amount]) => {
           if (name === "page") return;
           lines.push(
-            `  - ${prettifyRewardName(name)}: ${amount} (${costFn(amount)})`,
+            ` ${prettifyRewardName(name)}: ${amount} (${costFn(amount)})`,
           );
         });
         return lines.join("\n");
